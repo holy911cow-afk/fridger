@@ -4,8 +4,8 @@ export const CONFIG = Object.freeze({
 
   // Create a free Supabase project, then replace both placeholder values.
   // Use the browser-safe publishable key (or legacy anon key), never a secret/service-role key.
-  SUPABASE_URL: 'PASTE_YOUR_SUPABASE_URL_HERE',
-  SUPABASE_PUBLISHABLE_KEY: 'PASTE_YOUR_SUPABASE_PUBLISHABLE_KEY_HERE',
+  SUPABASE_URL: 'https://jdaknayfbznnskhzrhbw.supabase.co',
+  SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_XUOAVTHOphhjrgwBJvF7ag_YwPWEYg-',
 
   OPEN_FOOD_FACTS_BASE_URL: 'https://world.openfoodfacts.org/api/v3/product',
   OPEN_FOOD_FACTS_COUNTRY: 'at',
@@ -27,8 +27,8 @@ export function isSupabaseConfigured() {
   try {
     const url = new URL(CONFIG.SUPABASE_URL);
     return url.protocol === 'https:'
-      && !CONFIG.SUPABASE_URL.includes('https://jdaknayfbznnskhzrhbw.supabase.co')
-      && !CONFIG.SUPABASE_PUBLISHABLE_KEY.startsWith('sb_publishable_XUOAVTHOphhjrgwBJvF7ag_YwPWEYg-')
+      && !CONFIG.SUPABASE_URL.includes('PASTE_')
+      && !CONFIG.SUPABASE_PUBLISHABLE_KEY.startsWith('PASTE_')
       && CONFIG.SUPABASE_PUBLISHABLE_KEY.length > 20;
   } catch (_error) {
     return false;
