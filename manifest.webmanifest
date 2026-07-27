@@ -1,0 +1,16 @@
+{
+  "name": "Fridger",
+  "short_name": "Fridger",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f2f7f3",
+  "theme_color": "#102a20",
+  "icons": [
+    {
+      "src": "./assets/fridger-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

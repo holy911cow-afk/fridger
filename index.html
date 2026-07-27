@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#102a20">
+  <meta name="description" content="Scan German-language food products on your phone and manage one synchronized fridge inventory on every device.">
+  <title>Fridger</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./assets/fridger-icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <noscript>Fridger requires JavaScript.</noscript>
+
+  <header class="app-header">
+    <a class="brand" href="#scanner" aria-label="Fridger home">
+      <span class="brand-mark" aria-hidden="true">F</span>
+      <span>
+        <strong>Fridger</strong>
+        <small>One inventory, every device</small>
+      </span>
+    </a>
+    <div class="header-actions">
+      <span id="connectionBadge" class="badge" aria-live="polite">Offline cache</span>
+      <button id="accountButton" class="button button-ghost button-small" type="button">Account</button>
+    </div>
+  </header>
+
+  <nav class="primary-nav" aria-label="Main navigation">
+    <button class="nav-button is-active" type="button" data-view="scanner" aria-current="page">
+      <span aria-hidden="true">▣</span> Scanner
+    </button>
+    <button class="nav-button" type="button" data-view="inventory">
+      <span aria-hidden="true">☷</span> Inventory
+    </button>
+    <button class="nav-button" type="button" data-view="export">
+      <span aria-hidden="true">⇩</span> Export &amp; Backup
+    </button>
+  </nav>
+
+  <main id="mainContent" class="app-main">
+    <section id="setupView" class="view" hidden>
+      <div class="card hero-card">
+        <p class="eyebrow">Cloud setup required</p>
+        <h1>Connect Fridger to Supabase</h1>
+        <p>Your project files are ready, but cross-device synchronization starts after you add your Supabase project URL and publishable key to <code>js/config.js</code>.</p>
+        <div class="button-row">
+          <button id="continueLocalButton" class="button button-secondary" type="button">Use local mode for now</button>
+          <a class="button button-primary" href="./README.md" target="_blank" rel="noopener">Open setup guide</a>
+        </div>
+        <p class="fine-print">Local mode stores data only in this browser. Products can later be exported as JSON.</p>
+      </div>
+    </section>
+
+    <section id="authView" class="view" hidden>
+      <div class="auth-layout">
+        <div class="card hero-card">
+          <p class="eyebrow">Synchronized inventory</p>
+          <h1>Scan on your phone. Review on your computer.</h1>
+          <p>Sign in with the same account on both devices. Fridger keeps a local offline cache and synchronizes changes with your Supabase database when internet access is available.</p>
+        </div>
+        <form id="authForm" class="card form-card" novalidate>
+          <h2>Sign in</h2>
+          <label>
+            Email
+            <input id="authEmail" name="email" type="email" autocomplete="email" required>
+          </label>
+          <label>
+            Password
+            <input id="authPassword" name="password" type="password" minlength="6" autocomplete="current-password" required>
+          </label>
+          <div id="authMessage" class="message" role="status" hidden></div>
+          <button id="signInButton" class="button button-primary button-block" type="submit">Sign in</button>
+          <button id="signUpButton" class="button button-secondary button-block" type="button">Create account</button>
+          <p class="fine-print">Supabase may require you to confirm your email before the first sign-in.</p>
+        </form>
+      </div>
+    </section>
+
+    <section id="scannerView" class="view" aria-labelledby="scannerTitle">
+      <div class="view-heading">
+        <div>
+          <p class="eyebrow">Add a product</p>
+          <h1 id="scannerTitle">Scan Product</h1>
+        </div>
+        <button id="openManualButtonTop" class="button button-secondary" type="button">Add manually</button>
+      </div>
+
+      <ol id="stepper" class="stepper" aria-label="Product workflow">
+        <li class="is-active" data-step="1"><span>1</span>Scan Product</li>
+        <li data-step="2"><span>2</span>Review Product</li>
+        <li data-step="3"><span>3</span>Expiration Date</li>
+        <li data-step="4"><span>4</span>Confirm &amp; Save</li>
+      </ol>
+
+      <section id="scanStep" class="workflow-step">
+        <div class="scanner-layout">
+          <div class="camera-card">
+            <div class="video-shell">
+              <video id="cameraVideo" playsinline autoplay muted aria-label="Camera preview"></video>
+              <div class="scan-guide" aria-hidden="true">
+                <span></span>
+              </div>
+              <div id="cameraPlaceholder" class="camera-placeholder">
+                <strong>Camera is off</strong>
+                <span>Tap Start Camera to begin.</span>
+              </div>
+            </div>
+            <div class="camera-controls">
+              <button id="startCameraButton" class="button button-primary" type="button">Start Camera</button>
+              <button id="switchCameraButton" class="button button-ghost" type="button" hidden>Switch camera</button>
+              <button id="torchButton" class="button button-ghost" type="button" hidden>Turn light on</button>
+            </div>
+          </div>
+
+          <div class="card scanner-status-card">
+            <h2>Barcode scan</h2>
+            <p id="scanStatus" aria-live="polite">Start the rear camera and hold an EAN or UPC barcode in view.</p>
+            <div id="scanProgressWrap" class="progress-wrap" hidden>
+              <div class="progress-track" aria-hidden="true"><div id="scanProgress" class="progress-fill"></div></div>
+              <span id="scanCountdown">7 seconds remaining</span>
+            </div>
+            <ul class="tips-list">
+              <li>Move slightly farther away if the barcode is curved.</li>
+              <li>Rotate the package and avoid glare.</li>
+              <li>Flatten flexible packaging where possible.</li>
+            </ul>
+            <button id="manualEntryButton" class="button button-secondary button-block" type="button">Enter product manually</button>
+            <details id="cameraDebug" class="debug-box" hidden>
+              <summary>Technical details</summary>
+              <pre id="cameraDebugText"></pre>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      <section id="reviewStep" class="workflow-step" hidden>
+        <form id="productForm" class="card form-card wide-form" novalidate>
+          <div class="form-heading">
+            <div>
+              <p class="eyebrow">Required fields are marked</p>
+              <h2>Review product</h2>
+            </div>
+            <img id="productImagePreview" class="product-image-preview" alt="" hidden>
+          </div>
+          <div id="lookupMessage" class="message" role="status" hidden></div>
+          <div class="form-grid">
+            <label class="span-2">
+              Product name <span aria-hidden="true">*</span>
+              <input id="productName" name="name" type="text" maxlength="160" required placeholder="e.g. Naturjoghurt">
+            </label>
+            <label>
+              Quantity <span aria-hidden="true">*</span>
+              <input id="productQuantity" name="quantity" type="number" min="1" step="1" inputmode="numeric" value="1" required>
+              <small>Number of identical items, not package size.</small>
+            </label>
+            <label>
+              Unit <span class="optional">optional</span>
+              <input id="productUnit" name="unit" type="text" maxlength="30" placeholder="e.g. pieces or packs">
+            </label>
+            <label>
+              Brand <span class="optional">optional</span>
+              <input id="productBrand" name="brand" type="text" maxlength="120">
+            </label>
+            <label>
+              Category <span class="optional">optional</span>
+              <input id="productCategory" name="category" type="text" maxlength="160">
+            </label>
+            <label class="span-2">
+              Barcode <span class="optional">optional</span>
+              <input id="productBarcode" name="barcode" type="text" inputmode="numeric" maxlength="32">
+            </label>
+          </div>
+          <input id="productImageUrl" name="productImageUrl" type="hidden">
+          <input id="productSource" name="source" type="hidden" value="manual">
+          <div id="productFormError" class="message message-error" role="alert" hidden></div>
+          <div class="button-row end">
+            <button id="backToScannerButton" class="button button-ghost" type="button">Back</button>
+            <button class="button button-primary" type="submit">Continue to expiration date</button>
+          </div>
+        </form>
+      </section>
+
+      <section id="expirationStep" class="workflow-step" hidden>
+        <div class="scanner-layout">
+          <div class="camera-card">
+            <div class="video-shell date-video-shell">
+              <video id="expirationVideo" playsinline autoplay muted aria-label="Expiration date camera preview"></video>
+              <div class="date-guide" aria-hidden="true">MHD / Mindestens haltbar bis</div>
+              <div id="expirationPlaceholder" class="camera-placeholder">
+                <strong>Expiration scanner is off</strong>
+                <span>You can scan German date text or enter the date manually.</span>
+              </div>
+            </div>
+            <div class="camera-controls">
+              <button id="startExpirationButton" class="button button-primary" type="button">Scan expiration date</button>
+              <button id="expirationTorchButton" class="button button-ghost" type="button" hidden>Turn light on</button>
+            </div>
+          </div>
+
+          <div class="card form-card">
+            <h2>Expiration date</h2>
+            <p>German text such as <strong>Mindestens haltbar bis</strong>, <strong>MHD</strong>, and <strong>Zu verbrauchen bis</strong> is recognized. Product text is never translated.</p>
+            <label>
+              Expiration date <span class="optional">optional</span>
+              <input id="expirationDate" type="date">
+            </label>
+            <div id="ocrProgressWrap" class="progress-wrap" hidden>
+              <div class="progress-track" aria-hidden="true"><div id="ocrProgress" class="progress-fill"></div></div>
+              <span id="ocrStatus" aria-live="polite">Loading German OCR…</span>
+            </div>
+            <div id="expirationMessage" class="message" role="status" hidden></div>
+            <div class="button-stack">
+              <button id="useExpirationButton" class="button button-primary" type="button">Use this date</button>
+              <button id="scanExpirationAgainButton" class="button button-secondary" type="button">Scan again</button>
+              <button id="noExpirationButton" class="button button-ghost" type="button">No expiration date</button>
+              <button id="backToReviewButton" class="button button-ghost" type="button">Back to product</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="confirmStep" class="workflow-step" hidden>
+        <div class="card form-card wide-form">
+          <p class="eyebrow">Final check</p>
+          <h2>Confirm and save</h2>
+          <div id="productSummary" class="summary-grid"></div>
+          <div id="saveMessage" class="message" role="status" hidden></div>
+          <div class="button-row end">
+            <button id="backToExpirationButton" class="button button-ghost" type="button">Back</button>
+            <button id="saveProductButton" class="button button-primary" type="button">Save product</button>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <section id="inventoryView" class="view" hidden aria-labelledby="inventoryTitle">
+      <div class="view-heading">
+        <div>
+          <p class="eyebrow">Persistent inventory</p>
+          <h1 id="inventoryTitle">Inventory <span id="inventoryCount" class="count-pill">0</span></h1>
+        </div>
+        <div class="button-row">
+          <button id="inventoryManualButton" class="button button-secondary" type="button">Add manually</button>
+          <button id="inventoryScanButton" class="button button-primary" type="button">Scan product</button>
+        </div>
+      </div>
+
+      <div class="card inventory-toolbar">
+        <label class="search-label">
+          <span class="sr-only">Search inventory</span>
+          <input id="inventorySearch" type="search" placeholder="Search name, brand, barcode…">
+        </label>
+        <label>
+          <span class="sr-only">Filter inventory</span>
+          <select id="inventoryFilter">
+            <option value="all">All products</option>
+            <option value="expired">Expired</option>
+            <option value="soon">Expiring soon</option>
+            <option value="valid">Valid</option>
+            <option value="no-date">No expiration date</option>
+            <option value="barcode">Barcode scans</option>
+            <option value="manual">Manual entries</option>
+          </select>
+        </label>
+        <label>
+          <span class="sr-only">Sort inventory</span>
+          <select id="inventorySort">
+            <option value="expiration-asc">Expiration: soonest</option>
+            <option value="added-desc">Date added: newest</option>
+            <option value="name-asc">Name: A–Z</option>
+            <option value="quantity-desc">Quantity: highest</option>
+          </select>
+        </label>
+        <button id="refreshInventoryButton" class="button button-ghost" type="button">Sync now</button>
+      </div>
+
+      <div id="inventoryEmpty" class="empty-state card">
+        <strong>No products yet</strong>
+        <p>Scan your first product or add one manually.</p>
+      </div>
+      <div id="inventoryCards" class="inventory-cards" aria-live="polite"></div>
+      <div id="inventoryTableWrap" class="table-wrap card" hidden>
+        <table>
+          <thead>
+            <tr>
+              <th>Product</th>
+              <th>Quantity</th>
+              <th>Expiration</th>
+              <th>Barcode</th>
+              <th>Added</th>
+              <th><span class="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody id="inventoryTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="exportView" class="view" hidden aria-labelledby="exportTitle">
+      <div class="view-heading">
+        <div>
+          <p class="eyebrow">Complete inventory</p>
+          <h1 id="exportTitle">Export &amp; Backup</h1>
+        </div>
+      </div>
+
+      <div class="export-grid">
+        <article class="card form-card">
+          <h2>Export</h2>
+          <p>Every export contains the complete current inventory, not only the latest scanning session.</p>
+          <div class="button-stack">
+            <button id="exportCsvButton" class="button button-secondary" type="button">Export CSV for Excel</button>
+            <button id="exportXlsxButton" class="button button-secondary" type="button">Export Excel (.xlsx)</button>
+            <button id="exportJsonButton" class="button button-secondary" type="button">Download JSON backup</button>
+          </div>
+        </article>
+
+        <article class="card form-card">
+          <h2>Restore JSON backup</h2>
+          <p>Select a Fridger JSON backup. The file is validated before anything is changed.</p>
+          <label class="file-label">
+            Choose backup file
+            <input id="importJsonInput" type="file" accept="application/json,.json">
+          </label>
+          <div id="importPreview" class="import-preview" hidden></div>
+          <div id="importMessage" class="message" role="status" hidden></div>
+          <div id="importActions" class="button-stack" hidden>
+            <button id="mergeImportButton" class="button button-secondary" type="button">Merge with inventory</button>
+            <button id="replaceImportButton" class="button button-danger" type="button">Replace complete inventory</button>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="accountDialog" class="dialog">
+    <form method="dialog" class="dialog-card">
+      <div class="dialog-heading">
+        <h2>Account</h2>
+        <button class="icon-button" value="cancel" aria-label="Close">×</button>
+      </div>
+      <p id="accountEmail"></p>
+      <p id="accountSyncState" class="fine-print"></p>
+      <button id="signOutButton" class="button button-danger button-block" type="button">Sign out</button>
+    </form>
+  </dialog>
+
+  <dialog id="editDialog" class="dialog">
+    <form id="editProductForm" class="dialog-card form-card" novalidate>
+      <div class="dialog-heading">
+        <h2>Edit product</h2>
+        <button id="closeEditDialog" class="icon-button" type="button" aria-label="Close">×</button>
+      </div>
+      <input id="editProductId" type="hidden">
+      <label>Product name <input id="editName" type="text" required maxlength="160"></label>
+      <label>Quantity <input id="editQuantity" type="number" min="1" step="1" required></label>
+      <label>Unit <input id="editUnit" type="text" maxlength="30"></label>
+      <label>Brand <input id="editBrand" type="text" maxlength="120"></label>
+      <label>Category <input id="editCategory" type="text" maxlength="160"></label>
+      <label>Barcode <input id="editBarcode" type="text" inputmode="numeric" maxlength="32"></label>
+      <label>Expiration date <input id="editExpiration" type="date"></label>
+      <div id="editError" class="message message-error" hidden></div>
+      <div class="button-row end">
+        <button id="cancelEditButton" class="button button-ghost" type="button">Cancel</button>
+        <button class="button button-primary" type="submit">Save changes</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="confirmDialog" class="dialog">
+    <form method="dialog" class="dialog-card">
+      <h2 id="confirmDialogTitle">Confirm</h2>
+      <p id="confirmDialogText"></p>
+      <div class="button-row end">
+        <button id="confirmDialogCancel" class="button button-ghost" value="cancel">Cancel</button>
+        <button id="confirmDialogAccept" class="button button-primary" value="default">Confirm</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toastRegion" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
